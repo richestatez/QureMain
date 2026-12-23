@@ -16,7 +16,12 @@ class GoogleAuthManager(context: Context) {
     private val firebaseAuth = FirebaseAuth.getInstance()
 
     suspend fun signIn(activityContext: Context): String {
-        val webClientId = appContext.getString(R.string.default_web_client_id)
+        val webClientIdResource = appContext.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            appContext.packageName
+        )
+        val webClientId = if (webClientIdResource == 0) "" else appContext.getString(webClientIdResource)
         require(webClientId.isNotBlank()) {
             "Missing default_web_client_id. Add Firebase google-services.json."
         }

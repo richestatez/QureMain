@@ -94,7 +94,7 @@ class CloudAssistantClient(private val backendUrl: String) {
                 connection.outputStream.use { it.write(body) }
                 val status = connection.responseCode
                 val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-                val responseBytes = stream?.use { readBounded(it, 262_144) }.orEmpty()
+                val responseBytes = stream?.use { readBounded(it, 262_144) } ?: byteArrayOf()
                 val response = responseBytes.toString(Charsets.UTF_8)
                 if (status !in 200..299) {
                     throw IOException("Cloud assistant request failed (HTTP $status).")
