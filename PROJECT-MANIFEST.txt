@@ -1,0 +1,5 @@
+Sentinel unified project
+Android Gradle root: this directory
+Android application module: :app
+Cloud backend: ./backend
+Cloud deployment and host hardening scripts: ./cloud

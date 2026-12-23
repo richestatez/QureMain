@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Qure</string>
+    <string name="admin_description">Allows Qure to lock the screen only when you explicitly request it.</string>
+</resources>
