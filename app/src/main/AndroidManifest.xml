@@ -8,7 +8,7 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
         <receiver
-            android:name=".SentinelAdminReceiver"
+            android:name=".QureAdminReceiver"
             android:label="Qure Device Administrator"
             android:description="@string/admin_description"
             android:permission="android.permission.BIND_DEVICE_ADMIN"

@@ -2,13 +2,36 @@ name: Qure Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      assistant_backend_url:
+        description: "Optional HTTPS Qure backend URL for cloud assistant builds"
+        required: false
+        type: string
   push:
+    branches:
+      - main
     paths:
       - "app/**"
+      - "backend/**"
+      - "README.md"
       - "gradle/**"
       - "*.gradle.kts"
       - "gradle.properties"
       - "scripts/**"
+      - "cloud/deploy-sentinel.sh"
+      - ".github/workflows/android-apk.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "app/**"
+      - "backend/**"
+      - "README.md"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - "gradle.properties"
+      - "scripts/**"
+      - "cloud/deploy-sentinel.sh"
       - ".github/workflows/android-apk.yml"
 
 permissions:
@@ -29,11 +52,11 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK 35
-        run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            build-tools;35.0.0
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -41,7 +64,9 @@ jobs:
           gradle-version: "8.9"
 
       - name: Build debug APK
-        run: gradle --no-daemon --stacktrace clean :app:assembleDebug
+        env:
+          QURE_ASSISTANT_BACKEND_URL: ${{ github.event.inputs.assistant_backend_url || vars.QURE_ASSISTANT_BACKEND_URL }}
+        run: gradle --no-daemon --stacktrace clean :app:assembleDebug -PQURE_ASSISTANT_BACKEND_URL="$QURE_ASSISTANT_BACKEND_URL"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

@@ -10,6 +10,8 @@ Optional:
   REGION=us-central1 SERVICE=sentinel-api
   KEYRING=sentinel-keyring KMS_KEY=sentinel-data-key
   SERVICE_ACCOUNT=sentinel-backend TOPIC=sentinel-security-events
+  ASSISTANT_API_BASE_URL=https://provider.example/v1 ASSISTANT_MODEL=...
+  ASSISTANT_API_KEY_SECRET=existing-secret-name
 
 Requires an existing billed Google Cloud project and Firebase enabled on that
 same project. This script creates infrastructure and deploys the backend.
@@ -27,6 +29,9 @@ KEYRING="${KEYRING:-sentinel-keyring}"
 KMS_KEY="${KMS_KEY:-sentinel-data-key}"
 SERVICE_ACCOUNT="${SERVICE_ACCOUNT:-sentinel-backend}"
 TOPIC="${TOPIC:-sentinel-security-events}"
+ASSISTANT_API_BASE_URL="${ASSISTANT_API_BASE_URL:-}"
+ASSISTANT_MODEL="${ASSISTANT_MODEL:-}"
+ASSISTANT_API_KEY_SECRET="${ASSISTANT_API_KEY_SECRET:-}"
 
 command -v gcloud >/dev/null 2>&1 || { echo "Install Google Cloud CLI first." >&2; exit 1; }
 command -v python3 >/dev/null 2>&1 || { echo "python3 is required for portable timestamp calculation." >&2; exit 1; }
@@ -83,12 +88,25 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${
 
 echo "Deploying Cloud Run. Public invocation is needed for mobile clients; protected API"
 echo "routes still require a valid Firebase ID token. Add App Check and rate limiting."
+RUN_ENV_VARS="GOOGLE_CLOUD_PROJECT=${PROJECT_ID},SENTINEL_BUCKET=${BUCKET_NAME},SENTINEL_KMS_KEY_NAME=${KEY_NAME},SENTINEL_EVENTS_TOPIC=projects/${PROJECT_ID}/topics/${TOPIC}"
+RUN_ARGS=(--set-env-vars "$RUN_ENV_VARS")
+if [[ -n "$ASSISTANT_API_BASE_URL" || -n "$ASSISTANT_MODEL" || -n "$ASSISTANT_API_KEY_SECRET" ]]; then
+  : "${ASSISTANT_API_BASE_URL:?Set ASSISTANT_API_BASE_URL to an HTTPS OpenAI-compatible API base URL, including /v1}"
+  : "${ASSISTANT_MODEL:?Set ASSISTANT_MODEL}"
+  : "${ASSISTANT_API_KEY_SECRET:?Set ASSISTANT_API_KEY_SECRET to an existing Secret Manager secret name}"
+  [[ "$ASSISTANT_API_BASE_URL" == https://* ]] || { echo "ASSISTANT_API_BASE_URL must use HTTPS." >&2; exit 1; }
+  gcloud secrets add-iam-policy-binding "$ASSISTANT_API_KEY_SECRET" \
+    --member="serviceAccount:${SA}" --role="roles/secretmanager.secretAccessor" \
+    --project="$PROJECT_ID" --quiet >/dev/null
+  RUN_ENV_VARS="${RUN_ENV_VARS},ASSISTANT_API_BASE_URL=${ASSISTANT_API_BASE_URL},ASSISTANT_MODEL=${ASSISTANT_MODEL}"
+  RUN_ARGS=(--set-env-vars "$RUN_ENV_VARS" --update-secrets "ASSISTANT_API_KEY=${ASSISTANT_API_KEY_SECRET}:latest")
+fi
 gcloud run deploy "$SERVICE" \
   --source backend \
   --region "$REGION" \
   --project "$PROJECT_ID" \
   --service-account "$SA" \
-  --set-env-vars "GOOGLE_CLOUD_PROJECT=${PROJECT_ID},SENTINEL_BUCKET=${BUCKET_NAME},SENTINEL_KMS_KEY_NAME=${KEY_NAME},SENTINEL_EVENTS_TOPIC=projects/${PROJECT_ID}/topics/${TOPIC}" \
+  "${RUN_ARGS[@]}" \
   --memory 512Mi --cpu 1 --timeout 60 --concurrency 40 --max-instances 5 \
   --ingress all --allow-unauthenticated
 
@@ -96,5 +114,5 @@ URL="$(gcloud run services describe "$SERVICE" --region "$REGION" --project "$PR
 echo
 echo "Sentinel backend deployed: ${URL}"
 echo "Health check: curl ${URL}/healthz"
-echo "Set SENTINEL_API_BASE_URL=${URL} in the Android build configuration."
+echo "Build the Android app with: ./gradlew assembleDebug -PQURE_ASSISTANT_BACKEND_URL=${URL}"
 echo "Next: complete Firebase Google-provider setup and register Android SHA-1/SHA-256."

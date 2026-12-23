@@ -45,6 +45,33 @@ system behavior remain controlled by Android.
 If desired, place the owner's `google-services.json` inside `app/`. It must target
 `com.amdroid.qure`. Do not commit private signing keys or service-account credentials.
 
+## Assistant
+Gemini Nano runs through Android AI Core on supported devices; the app offers an explicit model
+availability check and download. Assistant ratings store only aggregate helpful/unhelpful counts
+locally to adapt answer style. Prompts and answers are not saved by Qure.
+
+Cloud AI is optional. Configure the backend with an OpenAI-compatible API base URL (including
+`/v1`), a model name, and a provider key held in Secret Manager:
+
+```bash
+gcloud run services update sentinel-api \
+  --region us-central1 \
+  --update-env-vars ASSISTANT_API_BASE_URL=https://api.example.com/v1,ASSISTANT_MODEL=your-model \
+  --update-secrets ASSISTANT_API_KEY=your-secret-name:latest
+```
+
+The Cloud Run service account needs access to that secret. Configure the APK with the deployed
+Qure backend URL when building; the API key must never be placed in the Android app:
+
+```bash
+./gradlew assembleDebug -PQURE_ASSISTANT_BACKEND_URL=https://your-backend.run.app
+```
+
+Cloud requests require Firebase sign-in and an explicit **Send to cloud AI** action. Only the
+entered question/code and the local response-style preference are sent; Qure does not attach
+diagnostic logs or conversation history. The configured AI provider's own retention policy applies.
+The cloud assistant returns suggestions only; executable changes ship only through signed app releases.
+
 ## Recovery
 VPN access can be revoked in Android settings; use Stop VPN Filtering in the app.
 DND can be restored from the app or Android settings. The app reports permission requirements
